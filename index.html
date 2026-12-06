@@ -311,6 +311,46 @@ th { font-weight: 600; color: var(--muted); font-size: 12px; }
     ing('시트로넬올', ['citronellol'], '향료에 들어 있는 향 성분이에요.', [C('high', P.irr, FRAG_WHY), C('low', P.sens, '예민한 피부에서는 향 성분이 자극이 될 수 있어요.')])
   ].forEach(function (o) { DB.push(o); });
 
+  /* ---- 지인 의견을 반영한 주의 성분 확장 ---- */
+  var ESS_HI = C('high', function (p) { return P.irr(p) || P.ros(p); }, '향이 강한 식물 오일이라, 예민하거나 피부 질환 이력이 있다면 자극이 될 수 있어요.');
+  var ESS_LO = C('low', function (p) { return P.sens(p) || P.red(p); }, '향이 강한 식물 오일이라, 쉽게 붉어지거나 따가운 피부에서는 자극이 될 수 있어요.');
+  var ESS = [['라반딘오일', '라벤더 계열 식물에서 얻은 향이 있는 오일이에요.'], ['살비아오일', '세이지 계열 식물에서 얻은 향이 있는 오일이에요.'], ['광곽향오일', '식물에서 얻은 향이 있는 오일이에요.'],
+    ['불가리스쑥오일', '쑥 계열 식물에서 얻은 향이 있는 오일이에요.'], ['오렌지껍질오일', '시트러스 계열의 향이 있는 오일이에요.'], ['라벤더오일', '식물에서 얻은 향이 있는 오일이에요.'],
+    ['유칼립투스오일', '시원한 향이 있는 식물 오일이에요.'], ['페퍼민트오일', '시원한 느낌을 주는 식물 오일이에요.'], ['로즈마리오일', '향이 있는 식물 오일이에요.'], ['제라늄오일', '향이 있는 식물 오일이에요.'],
+    ['일랑일랑오일', '향이 있는 식물 오일이에요.'], ['당근씨오일', '당근 씨에서 얻은 향이 있는 오일이에요.']];
+  ESS.forEach(function (e) {
+    var cs = [ESS_HI, ESS_LO];
+    if (e[0] === '당근씨오일') cs.push(FUNG_HI);
+    DB.push(ing(e[0], [], e[1], cs));
+  });
+  [
+    ing('올리브오일', ['olive oil', '올리브열매오일'], '올리브에서 얻은 오일로 피부를 부드럽고 촉촉하게 해요.', [FUNG_HI], [H(P.dry, '건조함이 고민일 때 보습막을 만드는 데 도움이 될 수 있어요.')]),
+    ing('코코넛오일', ['coconut oil', '코코넛열매오일'], '코코넛에서 얻은 오일로 피부를 부드럽게 해요.', [FUNG_HI, C('low', function (p) { return has(p.concerns, '여드름') || has(p.concerns, '모공'); }, '모공을 막을 수 있다고 알려진 오일이라, 여드름·모공 고민이 있다면 참고해 주세요.')], [H(P.dry, '건조함이 고민일 때 보습막을 만드는 데 도움이 될 수 있어요.')]),
+    ing('당근추출물', ['carrot extract', '당근뿌리추출물'], '당근에서 얻은 식물 추출물로 피부 컨디션 관리에 쓰여요.'),
+    ing('미역추출물', ['seaweed extract'], '해조류에서 얻은 추출물로 보습·피부 컨디션 관리에 쓰여요.', [], [H(P.dry, '건조함이 고민일 때 보습을 보조하는 성분이에요.')]),
+    ing('C12-14알케스-12', [], '물과 기름이 잘 섞이게 하는 유화·세정 계열 성분이에요.', [C('low', function (p) { return P.sens(p) || P.dry(p) || P.ros(p); }, '건조하거나 예민한 피부에서는 자극이나 건조함이 생길 수 있어요.')]),
+    ing('소듐시트레이트', ['sodium citrate'], '제품의 산도를 맞추는 성분이에요.'),
+    ing('소듐파이테이트', ['sodium phytate'], '제품이 변질되지 않게 돕는 안정화 성분이에요.'),
+    ing('하이드록시에틸셀룰로오스', ['hydroxyethylcellulose'], '제품의 점도를 조절하는 식물 유래 성분이에요.'),
+    ing('사카라이드하이드롤리세이트', ['saccharide hydrolysate'], '당 성분으로 수분을 붙잡아 주는 보습 성분이에요.', [], [H(P.dry, '건조함이 고민이라 보습에 도움이 될 수 있어요.')]),
+    ing('멘톨', ['menthol'], '시원한 느낌을 주는 성분이에요.', [C('high', function (p) { return P.sens(p) || P.ros(p) || P.irr(p); }, '시원한 자극을 주는 성분이라, 예민하거나 붉어지기 쉬운 피부에서는 따갑거나 붉어질 수 있어요.'), C('low', P.red, '붉어짐이 있는 피부에서는 자극이 될 수 있어요.')]),
+    ing('캠퍼', ['camphor', '캄퍼', '장뇌'], '시원하고 진한 향을 주는 성분이에요.', [C('high', function (p) { return P.sens(p) || P.ros(p) || P.irr(p); }, '자극이 될 수 있어서, 예민하거나 붉어지기 쉬운 피부라면 주의가 필요해요.')]),
+    ing('이소프로필알코올', ['아이소프로필알코올', 'isopropyl alcohol'], '빨리 마르게 하고 세정에 쓰는 알코올 성분이에요.', [C('high', function (p) { return P.sens(p) || P.ros(p) || P.dry(p); }, '건조하거나 예민한 피부에서는 따갑고 더 건조해질 수 있어요.')]),
+    ing('소듐라우릴설페이트', ['sodium lauryl sulfate', 'sls'], '거품을 내는 세정 성분이에요.', [C('high', function (p) { return P.sens(p) || P.irr(p) || P.dry(p); }, '세정력이 강해서 건조하거나 예민한 피부에서는 자극이 될 수 있어요.')]),
+    ing('소듐라우레스설페이트', ['sodium laureth sulfate', 'sles'], '거품을 내는 세정 성분이에요.', [C('low', function (p) { return P.sens(p) || P.irr(p) || P.dry(p); }, '건조하거나 예민한 피부에서는 자극이 될 수 있어요.')]),
+    ing('메틸이소티아졸리논', ['methylisothiazolinone', 'mit'], '제품이 상하지 않게 하는 방부제예요.', [C('high', function (p) { return P.sens(p) || P.irr(p); }, '접촉 알레르기를 일으킬 수 있다고 알려진 방부제라, 예민하거나 피부 질환 이력이 있다면 주의가 필요해요.')]),
+    ing('메틸파라벤', ['methylparaben'], '제품이 상하지 않게 하는 방부제예요.', [C('low', function (p) { return P.sens(p) || P.irr(p); }, '아주 예민한 피부에서는 자극을 느낄 수 있어요.')]),
+    ing('프로필파라벤', ['propylparaben'], '제품이 상하지 않게 하는 방부제예요.', [C('low', function (p) { return P.sens(p) || P.irr(p); }, '아주 예민한 피부에서는 자극을 느낄 수 있어요.')]),
+    ing('벤질알코올', ['benzyl alcohol'], '제품 보존과 향 보조에 쓰이는 성분이에요.', [C('low', function (p) { return P.sens(p) || P.irr(p); }, '예민한 피부에서는 자극을 느낄 수 있어요.')]),
+    ing('글라이콜릭애씨드', ['glycolic acid', '글리콜릭애씨드'], '묵은 각질을 정리하는 AHA 계열 성분이에요.', [C('low', P.preg, '각질 제거 산 성분이라 임신·수유 중에는 사용 전에 상담하는 것이 좋아요.'), C('high', function (p) { return P.sens(p) || P.ros(p); }, '각질 제거 산 성분이라 예민하거나 붉어지기 쉬운 피부에서는 따갑고 자극이 될 수 있어요.'), C('low', P.dry, '건조한 피부에서는 더 당길 수 있어요.')], [H(function (p) { return anyOf(p.concerns, ['각질', '피부결 거칢', '칙칙함', '모공']); }, '각질·피부결·칙칙함 고민에 쓰이는 성분이에요.')], { preg: true }),
+    ing('락틱애씨드', ['lactic acid', '젖산'], '각질을 부드럽게 정리하는 AHA 계열 성분이에요.', [C('low', function (p) { return P.sens(p) || P.ros(p) || P.dry(p); }, '예민하거나 건조한 피부에서는 자극이 될 수 있어요.')], [H(function (p) { return anyOf(p.concerns, ['각질', '피부결 거칢', '칙칙함']); }, '각질·피부결 고민에 쓰이는 성분이에요.')]),
+    ing('아스코빅애씨드', ['ascorbic acid', '비타민c', '비타민C'], '칙칙함과 산화 관리에 쓰이는 비타민 C 성분이에요.', [C('low', function (p) { return P.sens(p) || P.ros(p); }, '예민한 피부에서는 따가울 수 있어요.')], [H(function (p) { return anyOf(p.concerns, ['칙칙함', '색소침착', '주름']); }, '칙칙함·색소침착 고민에 쓰이는 성분이에요.')]),
+    ing('라놀린', ['lanolin'], '양모에서 얻은 유분 성분이에요.', [C('high', function (p) { return P.irr(p); }, '접촉 알레르기를 일으킬 수 있다고 알려져 있어, 피부 질환 이력이 있다면 주의가 필요해요.'), C('low', P.sens, '예민한 피부에서는 자극이 될 수 있어요.')], [H(P.dry, '건조함이 고민일 때 보습막을 만드는 데 도움이 될 수 있어요.')]),
+    ing('페트롤라툼', ['petrolatum', '바세린'], '피부 위에 보호막을 만들어 수분을 지키는 성분이에요.', [], [H(P.dry, '건조함이 고민일 때 수분이 날아가는 것을 막는 데 도움이 될 수 있어요.')]),
+    ing('미네랄오일', ['mineral oil', '유동파라핀'], '피부 위에 보호막을 만드는 오일 성분이에요.', [], [H(P.dry, '건조함이 고민일 때 수분이 날아가는 것을 막는 데 도움이 될 수 있어요.')]),
+    ing('벤조일퍼옥사이드', ['benzoyl peroxide'], '여드름 관리에 쓰이는 성분이에요.', [C('high', function (p) { return P.sens(p) || P.ros(p) || P.dry(p); }, '건조하거나 예민한 피부에서는 따갑고 건조해질 수 있어요.')], [H(function (p) { return has(p.concerns, '여드름'); }, '여드름 고민에 쓰이는 성분이에요.')])
+  ].forEach(function (o) { DB.push(o); });
+
   var SAMPLES = [
     { label: '진정 보습 크림', text: '정제수, 글리세린, 병풀추출물, 판테놀, 세라마이드, 히알루론산' },
     { label: '탄력 앰플', text: '정제수, 레티놀, 나이아신아마이드, 향료, 페녹시에탄올, 에탄올' },
@@ -367,7 +407,7 @@ th { font-weight: 600; color: var(--muted); font-size: 12px; }
   }
   function parseIngredients(text) {
     var seen = {}, out = [];
-    text.replace(/(\d),(?=\d)/g, '$1\u0001').split(/[,，;\n]+/).forEach(function (raw) {
+    text.replace(/\([^()]*\)/g, function (m) { return m.replace(/,/g, '\u0001'); }).replace(/(\d),(?=\d)/g, '$1\u0001').split(/[,，;\n]+/).forEach(function (raw) {
       var s = raw.replace(/\u0001/g, ',').trim();
       if (!s) return;
       splitSegment(s).forEach(function (piece) {
@@ -379,6 +419,12 @@ th { font-weight: 600; color: var(--muted); font-size: 12px; }
     return out;
   }
   function findIngredient(name) {
+    var hit = findExact(name);
+    if (hit) return hit;
+    var base = String(name).replace(/\([^()]*\)\s*$/, '').trim();
+    return base && base !== name ? findExact(base) : null;
+  }
+  function findExact(name) {
     var n = norm(name);
     for (var i = 0; i < DB.length; i++) {
       var d = DB[i];
@@ -538,8 +584,13 @@ th { font-weight: 600; color: var(--muted); font-size: 12px; }
     if (!state.user) return viewLoginNeeded();
     var p = getProfile(state.user, state.user).data;
     if (state.confirmDelete) {
-      return '<section class="card"><h2>동의를 철회하고 프로필을 삭제할까요?</h2>' +
-        '<p>저장된 피부·건강 프로필이 지워지고 되돌릴 수 없어요. 삭제 뒤에는 프로필을 다시 등록해야 분석할 수 있어요.</p>' +
+      return '<section class="card"><h2>동의를 철회하고 프로필을 완전히 삭제할까요?</h2>' +
+        '<ul>' +
+        '<li><strong>저장된 피부·건강 프로필이 이 앱에서 바로, 완전히 지워져요.</strong></li>' +
+        '<li><strong>휴지통이나 임시 보관함이 없어요.</strong> 일정 기간 남겨 두거나 따로 백업해 두지도 않아요.</li>' +
+        '<li>한 번 지우면 되돌릴 수 없어요. 다시 쓰려면 프로필을 처음부터 새로 등록해야 해요.</li>' +
+        '</ul>' +
+        '<p class="hint">이 시제품은 프로필을 서버가 아닌 이 브라우저에만 저장해요. 삭제하면 그 저장본이 지워져요.</p>' +
         '<div class="row"><button class="btn btn-danger" type="button" data-act="confirm-delete">삭제하기</button>' +
         '<button class="btn" type="button" data-act="cancel-delete">취소</button></div></section>';
     }
@@ -702,7 +753,7 @@ th { font-weight: 600; color: var(--muted); font-size: 12px; }
     else if (act === 'save-profile') saveProfile();
     else if (act === 'ask-delete') { state.confirmDelete = true; render(); }
     else if (act === 'cancel-delete') { state.confirmDelete = false; render(); }
-    else if (act === 'confirm-delete') { state.profiles[state.user] = null; persist(); state.confirmDelete = false; state.result = null; toast('동의를 철회하고 프로필을 삭제했어요.'); render(); }
+    else if (act === 'confirm-delete') { state.profiles[state.user] = null; persist(); state.confirmDelete = false; state.result = null; toast('삭제했어요. 저장된 프로필이 완전히 지워졌고, 이 앱에는 남아 있지 않아요.'); render(); }
     else if (act === 'sample') { state.text = SAMPLES[+b.getAttribute('data-i')].text; state.inputError = ''; state.analysisError = ''; state.result = null; render(); }
     else if (act === 'analyze') runAnalysis();
     else if (act === 'clear-result') { state.result = null; state.text = ''; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
