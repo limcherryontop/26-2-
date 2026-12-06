@@ -128,7 +128,7 @@ th { font-weight: 600; color: var(--muted); font-size: 12px; }
   <header class="top">
     <div class="brand">
       <h1>AI 맞춤형 화장품 분석</h1>
-      <span class="mono">개인 프로젝트 시제품 · 202202994</span>
+      <span class="mono">개인 프로젝트 시제품</span>
     </div>
     <div class="who" id="who"></div>
   </header>
@@ -142,8 +142,11 @@ th { font-weight: 600; color: var(--muted); font-size: 12px; }
 (function () {
   var LS_KEY = 'skincheck-proto-v1';
   var SKINS = ['건성', '지성', '복합성', '민감성', '중성'];
-  var CONCERNS = ['여드름', '건조함', '홍조', '주름', '색소침착', '모공'];
-  var CONDS = ['아토피 피부염 이력', '접촉성 피부염 이력'];
+  var CONCERNS = ['여드름', '여드름 자국', '건조함', '번들거림·피지', '홍조', '민감·따가움', '주름', '탄력 저하', '색소침착', '칙칙함', '모공', '각질', '피부결 거칢'];
+  var C_ATOPY = '아토피 피부염 이력', C_CONTACT = '접촉성 피부염 이력', C_SEB = '지루성 피부염 이력',
+      C_ROS = '주사(주사피부염) 이력', C_PERI = '입 주변(구주위) 피부염 이력', C_BACT = '세균성 모낭염 이력',
+      C_FUNG = '진균성 모낭염(말라세지아) 이력', C_PSO = '건선 이력', C_URT = '화장품 사용 후 두드러기·가려움 경험';
+  var CONDS = [C_ATOPY, C_CONTACT, C_SEB, C_ROS, C_PERI, C_BACT, C_FUNG, C_PSO, C_URT];
   var USERS = { A: '사용자 A', B: '사용자 B' };
 
   function has(arr, v) { return arr.indexOf(v) !== -1; }
@@ -151,58 +154,101 @@ th { font-weight: 600; color: var(--muted); font-size: 12px; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function norm(s) { return String(s).toLowerCase().replace(/[\s\-_.()\[\]·]/g, ''); }
 
+  var P = {
+    sens: function (p) { return p.skinType === '민감성'; },
+    dry: function (p) { return p.skinType === '건성' || has(p.concerns, '건조함'); },
+    oily: function (p) { return p.skinType === '지성' || has(p.concerns, '번들거림·피지'); },
+    red: function (p) { return has(p.concerns, '홍조') || has(p.concerns, '민감·따가움') || has(p.conds, C_ROS); },
+    irr: function (p) { return anyOf(p.conds, CONDS); },
+    fung: function (p) { return has(p.conds, C_FUNG); },
+    ros: function (p) { return has(p.conds, C_ROS); },
+    preg: function (p) { return p.pregnancy === 'yes'; },
+    age: function (p) { return anyOf(p.concerns, ['주름', '탄력 저하']); }
+  };
+  var PREG_WHY = '임신·수유 중에는 사용 전에 의사나 약사와 상담하는 것이 좋아요.';
+  var FUNG_HI = { level: 'high', when: P.fung, why: '말라세지아(곰팡이균)가 좋아한다고 알려진 지방산·에스터 계열이라, 진균성 모낭염 이력이 있다면 주의가 필요해요. 개인차가 있어서 확정은 아니에요.' };
+  var FUNG_LO = { level: 'low', when: P.fung, why: '지방산이 들어 있는 유화·왁스 계열이라, 진균성 모낭염 이력이 있다면 참고해 주세요. 개인차가 있어요.' };
+  function ing(name, aliases, what, caution, help, extra) {
+    var o = { name: name, aliases: aliases || [], what: what, caution: caution || [], help: help || [] };
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return o;
+  }
+  function H(fn, why) { return { when: fn, why: why }; }
+  function C(level, fn, why) { return { level: level, when: fn, why: why }; }
+
   var DB = [
-    { name: '정제수', aliases: ['water', 'aqua', '물'], what: '제품의 기본이 되는 물이에요.', caution: [], help: [] },
-    { name: '글리세린', aliases: ['glycerin', '글리세롤'], what: '피부를 촉촉하게 해 주는 보습 성분이에요.', caution: [],
-      help: [{ when: function (p) { return has(p.concerns, '건조함') || p.skinType === '건성'; }, why: '건조함이 고민이라 보습에 도움이 될 수 있어요.' }] },
-    { name: '히알루론산', aliases: ['하이알루로닉애씨드', '소듐하이알루로네이트', 'hyaluronic acid', 'sodium hyaluronate'], what: '수분을 붙잡아 피부를 촉촉하게 도와요.', caution: [],
-      help: [{ when: function (p) { return has(p.concerns, '건조함') || p.skinType === '건성'; }, why: '건조한 피부에 수분감을 더해 줄 수 있어요.' }] },
-    { name: '세라마이드', aliases: ['ceramide', '세라마이드엔피', 'ceramide np'], what: '피부 겉을 지키는 보호막을 이루는 성분이에요.', caution: [],
-      help: [{ when: function (p) { return has(p.concerns, '건조함') || p.skinType === '민감성' || p.skinType === '건성'; }, why: '피부 보호막을 채워 건조하거나 예민한 피부에 도움이 될 수 있어요.' }] },
-    { name: '판테놀', aliases: ['panthenol', '비타민b5', '덱스판테놀'], what: '피부를 진정시키고 촉촉하게 도와요.', caution: [],
-      help: [{ when: function (p) { return anyOf(p.concerns, ['건조함', '홍조']) || p.skinType === '민감성'; }, why: '진정과 보습을 함께 도와 고민에 맞을 수 있어요.' }] },
-    { name: '병풀추출물', aliases: ['센텔라', '시카', 'centella asiatica extract', '센텔라아시아티카추출물'], what: '피부를 진정시키는 데 쓰이는 식물 성분이에요.', caution: [],
-      help: [{ when: function (p) { return has(p.concerns, '홍조') || p.skinType === '민감성'; }, why: '붉어지거나 예민한 피부를 진정시키는 데 쓰여요.' }] },
-    { name: '나이아신아마이드', aliases: ['niacinamide', '비타민b3'], what: '피부 톤과 결을 고르게 하는 데 쓰이는 비타민 B3 계열 성분이에요.', caution: [],
-      help: [{ when: function (p) { return anyOf(p.concerns, ['색소침착', '모공']); }, why: '색소침착이나 모공 고민에 쓰이는 성분이에요.' }] },
-    { name: '레티놀', aliases: ['retinol'], what: '주름과 피부결 관리에 쓰이는 비타민 A 계열 성분이에요.', preg: true,
-      caution: [
-        { level: 'high', when: function (p) { return p.pregnancy === 'yes'; }, why: '임신·수유 중에는 사용 전에 의사나 약사와 상담하는 것이 좋아요.' },
-        { level: 'low', when: function (p) { return p.skinType === '민감성'; }, why: '예민한 피부에서는 따가움이나 건조함이 생길 수 있어요.' }
-      ],
-      help: [{ when: function (p) { return has(p.concerns, '주름'); }, why: '주름 고민에 쓰이는 성분이에요.' }] },
-    { name: '살리실산', aliases: ['bha', 'salicylic acid', '살리실릭애씨드'], what: '모공 속 노폐물과 각질 관리에 쓰이는 성분이에요.', preg: true,
-      caution: [
-        { level: 'high', when: function (p) { return p.pregnancy === 'yes'; }, why: '임신·수유 중에는 사용 전에 의사나 약사와 상담하는 것이 좋아요.' },
-        { level: 'low', when: function (p) { return p.skinType === '건성' || p.skinType === '민감성'; }, why: '건조하거나 예민한 피부에서는 자극이 될 수 있어요.' }
-      ],
-      help: [{ when: function (p) { return anyOf(p.concerns, ['여드름', '모공']); }, why: '여드름이나 모공 고민에 쓰이는 성분이에요.' }] },
-    { name: '티트리오일', aliases: ['tea tree oil', '티트리잎오일', 'melaleuca alternifolia leaf oil'], what: '트러블 관리에 쓰이는 식물 오일이에요.',
-      caution: [
-        { level: 'high', when: function (p) { return p.skinType === '민감성'; }, why: '예민한 피부에는 자극이 될 수 있어요.' },
-        { level: 'low', when: function (p) { return p.skinType === '건성'; }, why: '건조한 피부에서는 더 당길 수 있어요.' }
-      ],
-      help: [{ when: function (p) { return has(p.concerns, '여드름'); }, why: '여드름 고민에 쓰이는 성분이에요.' }] },
-    { name: '에탄올', aliases: ['알코올', '변성알코올', 'alcohol denat', 'ethanol', 'alcohol'], what: '제품을 가볍게 만들고 빨리 마르게 하는 성분이에요.',
-      caution: [
-        { level: 'high', when: function (p) { return p.skinType === '민감성' || has(p.conds, '아토피 피부염 이력'); }, why: '예민하거나 자극을 느끼기 쉬운 피부라면 따갑거나 건조해질 수 있어요.' },
-        { level: 'low', when: function (p) { return p.skinType === '건성' || has(p.concerns, '홍조'); }, why: '건조함이나 붉어짐이 더해질 수 있어요.' }
-      ], help: [] },
-    { name: '향료', aliases: ['인공향료', '합성향료', 'fragrance', 'parfum', '퍼퓸'], what: '제품에 향을 내는 성분이에요.',
-      caution: [
-        { level: 'high', when: function (p) { return p.skinType === '민감성' || anyOf(p.conds, CONDS); }, why: '예민하거나 피부염 이력이 있다면 자극이 될 수 있어요.' },
-        { level: 'low', when: function (p) { return has(p.concerns, '홍조'); }, why: '붉어짐이 있는 피부에는 자극이 될 수 있어요.' }
-      ], help: [] },
-    { name: '페녹시에탄올', aliases: ['phenoxyethanol'], what: '제품이 쉽게 상하지 않게 하는 방부제예요.',
-      caution: [{ level: 'low', when: function (p) { return p.skinType === '민감성' || anyOf(p.conds, CONDS); }, why: '아주 예민한 피부에서는 자극을 느낄 수 있어요.' }], help: [] },
-    { name: '레몬껍질오일', aliases: ['레몬오일', '오렌지오일', 'lemon peel oil', 'citrus limon peel oil'], what: '상큼한 향을 내는 시트러스 계열 오일이에요.',
-      caution: [{ level: 'low', when: function (p) { return p.skinType === '민감성' || has(p.concerns, '색소침착'); }, why: '자극이 되거나 햇빛에 예민해질 수 있어서, 사용 후에는 자외선 차단을 챙기면 좋아요.' }], help: [] }
+    ing('정제수', ['water', 'aqua', '물'], '제품의 기본이 되는 물이에요.'),
+    ing('글리세린', ['glycerin', '글리세롤'], '피부를 촉촉하게 해 주는 보습 성분이에요.', [], [H(P.dry, '건조함이 고민이라 보습에 도움이 될 수 있어요.')]),
+    ing('히알루론산', ['하이알루로닉애씨드', '소듐하이알루로네이트', 'hyaluronic acid', 'sodium hyaluronate'], '수분을 붙잡아 피부를 촉촉하게 도와요.', [], [H(P.dry, '건조한 피부에 수분감을 더해 줄 수 있어요.')]),
+    ing('세라마이드', ['ceramide', '세라마이드엔피', 'ceramide np'], '피부 겉을 지키는 보호막을 이루는 성분이에요.', [], [H(function (p) { return P.dry(p) || P.sens(p); }, '피부 보호막을 채워 건조하거나 예민한 피부에 도움이 될 수 있어요.')]),
+    ing('판테놀', ['panthenol', '비타민b5', '덱스판테놀'], '피부를 진정시키고 촉촉하게 도와요.', [], [H(function (p) { return P.dry(p) || P.red(p) || P.sens(p); }, '진정과 보습을 함께 도와 고민에 맞을 수 있어요.')]),
+    ing('병풀추출물', ['센텔라', '시카', 'centella asiatica extract', '센텔라아시아티카추출물', '병풀잎추출물'], '피부를 진정시키는 데 쓰이는 식물 성분이에요.', [], [H(function (p) { return P.red(p) || P.sens(p) || has(p.concerns, '여드름 자국'); }, '붉어지거나 예민한 피부를 진정시키는 데 쓰여요.')]),
+    ing('마데카소사이드', ['madecassoside'], '병풀에서 얻은 진정 성분이에요.', [], [H(function (p) { return P.red(p) || P.sens(p) || anyOf(p.concerns, ['여드름', '여드름 자국']); }, '붉어짐·예민함·트러블 뒤 자국 관리에 쓰이는 성분이에요.')]),
+    ing('나이아신아마이드', ['niacinamide', '비타민b3'], '피부 톤과 결을 고르게 하는 데 쓰이는 비타민 B3 계열 성분이에요.', [],
+      [H(function (p) { return anyOf(p.concerns, ['색소침착', '칙칙함', '모공', '번들거림·피지', '여드름 자국', '피부결 거칢']); }, '톤·모공·피지·피부결 고민에 쓰이는 성분이에요.')]),
+    ing('레티놀', ['retinol'], '주름과 피부결 관리에 쓰이는 비타민 A 계열 성분이에요.',
+      [C('high', P.preg, PREG_WHY), C('low', function (p) { return P.sens(p) || P.ros(p); }, '예민한 피부에서는 따가움이나 건조함이 생길 수 있어요.')],
+      [H(function (p) { return P.age(p) || has(p.concerns, '피부결 거칢'); }, '주름·탄력·피부결 고민에 쓰이는 성분이에요.')], { preg: true }),
+    ing('살리실산', ['bha', 'salicylic acid', '살리실릭애씨드'], '모공 속 노폐물과 각질 관리에 쓰이는 성분이에요.',
+      [C('high', P.preg, PREG_WHY), C('low', function (p) { return P.dry(p) || P.sens(p) || P.ros(p); }, '건조하거나 예민한 피부에서는 자극이 될 수 있어요.')],
+      [H(function (p) { return anyOf(p.concerns, ['여드름', '모공', '각질', '번들거림·피지']); }, '여드름·모공·각질 고민에 쓰이는 성분이에요.')], { preg: true }),
+    ing('카프릴로일살리실릭애씨드', ['lha', 'capryloyl salicylic acid'], '살리실산에서 나온 성분으로, 순하게 각질을 정리하는 데 쓰여요.',
+      [C('low', P.preg, '살리실산 계열이라 임신·수유 중에는 사용 전에 상담하는 것이 좋아요.'), C('low', function (p) { return P.dry(p) || P.sens(p) || P.ros(p); }, '건조하거나 예민한 피부에서는 자극이 될 수 있어요.')],
+      [H(function (p) { return anyOf(p.concerns, ['여드름', '모공', '각질', '피부결 거칢']); }, '각질·모공·피부결 고민에 쓰이는 성분이에요.')], { preg: true }),
+    ing('티트리오일', ['tea tree oil', '티트리잎오일', 'melaleuca alternifolia leaf oil'], '트러블 관리에 쓰이는 식물 오일이에요.',
+      [C('high', P.sens, '예민한 피부에는 자극이 될 수 있어요.'), C('low', function (p) { return P.dry(p) || P.ros(p); }, '건조하거나 붉어지기 쉬운 피부에서는 더 당기거나 자극이 될 수 있어요.')],
+      [H(function (p) { return has(p.concerns, '여드름'); }, '여드름 고민에 쓰이는 성분이에요.')]),
+    ing('에탄올', ['알코올', '변성알코올', 'alcohol denat', 'ethanol', 'alcohol'], '제품을 가볍게 만들고 빨리 마르게 하는 성분이에요.',
+      [C('high', function (p) { return P.sens(p) || P.ros(p) || has(p.conds, C_ATOPY); }, '예민하거나 자극을 느끼기 쉬운 피부라면 따갑거나 건조해질 수 있어요.'),
+       C('low', function (p) { return P.dry(p) || P.red(p); }, '건조함이나 붉어짐이 더해질 수 있어요.')]),
+    ing('향료', ['인공향료', '합성향료', 'fragrance', 'parfum', '퍼퓸'], '제품에 향을 내는 성분이에요.',
+      [C('high', function (p) { return P.sens(p) || P.irr(p); }, '예민하거나 피부 질환 이력이 있다면 자극이 될 수 있어요.'), C('low', P.red, '붉어짐이 있는 피부에는 자극이 될 수 있어요.')]),
+    ing('페녹시에탄올', ['phenoxyethanol'], '제품이 쉽게 상하지 않게 하는 방부제예요.',
+      [C('low', function (p) { return P.sens(p) || P.irr(p); }, '아주 예민한 피부에서는 자극을 느낄 수 있어요.')]),
+    ing('레몬껍질오일', ['레몬오일', '오렌지오일', 'lemon peel oil', 'citrus limon peel oil'], '상큼한 향을 내는 시트러스 계열 오일이에요.',
+      [C('low', function (p) { return P.sens(p) || P.ros(p) || has(p.concerns, '색소침착'); }, '자극이 되거나 햇빛에 예민해질 수 있어서, 사용 후에는 자외선 차단을 챙기면 좋아요.')]),
+    /* ---- 아래는 실제 제품 전성분 예시에서 추가한 성분 ---- */
+    ing('다이카프릴릴에터', ['dicaprylyl ether'], '가볍고 부드러운 사용감을 주는 유연제예요.'),
+    ing('펜틸렌글라이콜', ['pentylene glycol'], '보습을 돕고 제품 보존에도 쓰이는 성분이에요.', [], [H(P.dry, '건조함이 고민이라 보습에 도움이 될 수 있어요.')]),
+    ing('프로판다이올', ['propanediol'], '보습을 돕고 다른 성분이 잘 섞이게 하는 성분이에요.', [], [H(P.dry, '건조함이 고민이라 보습에 도움이 될 수 있어요.')]),
+    ing('폴리글리세린-3', ['polyglycerin-3'], '수분을 붙잡아 주는 보습 성분이에요.', [], [H(P.dry, '건조함이 고민이라 보습에 도움이 될 수 있어요.')]),
+    ing('폴리글리세릴-6다이스테아레이트', ['polyglyceryl-6 distearate'], '물과 기름이 잘 섞이게 하는 유화 성분이에요.', [FUNG_HI]),
+    ing('폴리글리세릴-3비즈왁스', ['polyglyceryl-3 beeswax'], '밀랍에서 얻은 유화·점도 조절 성분이에요.', [FUNG_LO]),
+    ing('세틸에스터', ['cetyl esters'], '부드럽고 촉촉한 사용감을 주는 왁스 계열 성분이에요.', [FUNG_HI]),
+    ing('호호바에스터', ['jojoba esters'], '호호바 오일에서 얻은 왁스 계열 성분이에요.', [FUNG_HI]),
+    ing('세테아릴아이소노나노에이트', ['cetearyl isononanoate'], '피부에 부드럽게 발리게 하는 에스터 계열 유연제예요.', [FUNG_HI]),
+    ing('솔비탄올리에이트', ['sorbitan oleate'], '물과 기름이 잘 섞이게 하는 유화 성분이에요.', [FUNG_HI]),
+    ing('폴리솔베이트80', ['polysorbate 80', 'polysorbate80'], '성분이 고루 섞이게 돕는 유화·가용화 성분이에요.',
+      [FUNG_HI, C('low', P.sens, '아주 예민한 피부에서는 자극을 느낄 수 있어요.')]),
+    ing('베헤닐알코올', ['behenyl alcohol'], '크림을 단단하고 부드럽게 만드는 지방 알코올이에요. 에탄올 같은 알코올과는 달라요.'),
+    ing('세틸알코올', ['cetyl alcohol'], '크림 질감을 만드는 지방 알코올이에요. 에탄올 같은 알코올과는 달라요.'),
+    ing('그린와틀꽃왁스', ['acacia decurrens flower wax'], '식물에서 얻은 왁스로 질감을 잡아 줘요.'),
+    ing('해바라기씨왁스', ['helianthus annuus seed wax', 'sunflower seed wax'], '해바라기씨에서 얻은 왁스로 질감을 잡아 줘요.'),
+    ing('아이소헥사데칸', ['isohexadecane'], '가볍게 발리게 하는 용제 성분이에요.'),
+    ing('야콘뿌리즙', ['야콘뿌리추출물', 'smallanthus sonchifolius root juice'], '야콘 뿌리에서 얻은 식물 성분으로 보습·피부 컨디션 관리에 쓰여요.', [], [H(P.dry, '건조함이 고민일 때 보습을 보조하는 성분이에요.')]),
+    ing('징크글루코네이트', ['zinc gluconate'], '아연 성분으로 피지와 트러블 관리용 제품에 쓰여요.', [], [H(function (p) { return anyOf(p.concerns, ['여드름', '번들거림·피지', '모공']) || P.oily(p); }, '피지·트러블 고민에 쓰이는 성분이에요.')]),
+    ing('망가니즈글루코네이트', ['manganese gluconate'], '미네랄 성분으로 제품에 소량 쓰여요.'),
+    ing('카퍼글루코네이트', ['copper gluconate'], '구리 미네랄 성분으로 제품에 소량 쓰여요.'),
+    ing('알파-글루칸올리고사카라이드', ['alpha-glucan oligosaccharide'], '당 성분으로 피부 환경 관리용 제품에 쓰여요.'),
+    ing('소듐스테아로일글루타메이트', ['sodium stearoyl glutamate'], '아미노산 계열의 순한 유화 성분이에요.'),
+    ing('아데노신', ['adenosine'], '주름 개선 기능성 성분으로 쓰여요.', [], [H(P.age, '주름·탄력 고민에 쓰이는 성분이에요.')]),
+    ing('만노오스', ['mannose'], '당 성분으로 보습·피부 환경 관리용 제품에 쓰여요.'),
+    ing('하이드록시아세토페논', ['hydroxyacetophenone'], '제품 보존을 돕고 산화를 줄이는 성분이에요.', [C('low', function (p) { return P.sens(p) || P.irr(p); }, '아주 예민한 피부에서는 자극을 느낄 수 있어요.')]),
+    ing('하이드록시프로필스타치포스페이트', ['hydroxypropyl starch phosphate'], '전분에서 얻어 제품의 점도와 사용감을 조절해요.'),
+    ing('비트레오스실라발효물', ['vitreoscilla ferment'], '발효로 얻은 성분으로 피부 컨디션 관리용 제품에 쓰여요.'),
+    ing('시트릭애씨드', ['citric acid', '구연산'], '제품의 산도를 맞추는 성분이에요.', [C('low', function (p) { return P.sens(p) || P.ros(p); }, '아주 예민한 피부에서는 따가울 수 있어요.')]),
+    ing('트라이소듐에틸렌다이아민다이석시네이트', ['trisodium ethylenediamine disuccinate'], '제품이 변질되지 않게 돕는 안정화 성분이에요.'),
+    ing('락토바실러스', ['lactobacillus', '락토바실러스발효물'], '유산균 계열 발효 성분으로 피부 컨디션 관리용 제품에 쓰여요.'),
+    ing('말토덱스트린', ['maltodextrin'], '전분에서 얻은 당류로 제품의 사용감을 조절해요.'),
+    ing('아크릴아마이드/소듐아크릴로일다이메틸타우레이트코폴리머', ['acrylamide/sodium acryloyldimethyltaurate copolymer'], '제품의 점도를 조절하는 폴리머예요.'),
+    ing('토코페롤', ['tocopherol', '비타민e'], '비타민 E로 제품과 피부의 산화를 줄이는 데 쓰여요.', [], [H(function (p) { return P.age(p) || P.dry(p); }, '항산화와 보습을 보조하는 성분이에요.')])
   ];
 
   var SAMPLES = [
     { label: '진정 보습 크림', text: '정제수, 글리세린, 병풀추출물, 판테놀, 세라마이드, 히알루론산' },
     { label: '탄력 앰플', text: '정제수, 레티놀, 나이아신아마이드, 향료, 페녹시에탄올, 에탄올' },
-    { label: '트러블 토너', text: '정제수, 살리실산, 티트리오일, 에탄올, 향료, 소듐라우로일글루타메이트, 폴리쿼터늄-51' }
+    { label: '트러블 토너', text: '정제수, 살리실산, 티트리오일, 에탄올, 향료, 소듐라우로일글루타메이트, 폴리쿼터늄-51' },
+    { label: '실제 제품 성분(40개)', text: '정제수 다이카프릴릴에터 판테놀 글리세린 펜틸렌글라이콜 폴리글리세릴-6다이스테아레이트 프로판다이올 세틸에스터 호호바에스터 베헤닐알코올 그린와틀꽃왁스 해바라기씨왁스 병풀잎추출물 야콘뿌리즙 솔비탄올리에이트 징크글루코네이트 마데카소사이드 세테아릴아이소노나노에이트 망가니즈글루코네이트 아이소헥사데칸 알파-글루칸올리고사카라이드 소듐하이알루로네이트 소듐스테아로일글루타메이트 아데노신 만노오스 카퍼글루코네이트 하이드록시아세토페논 하이드록시프로필스타치포스페이트 카프릴로일살리실릭애씨드 비트레오스실라발효물 시트릭애씨드 트라이소듐에틸렌다이아민다이석시네이트 락토바실러스 말토덱스트린 폴리글리세린-3 폴리글리세릴-3비즈왁스 폴리솔베이트80 아크릴아마이드/소듐아크릴로일다이메틸타우레이트코폴리머 세틸알코올 토코페롤' }
   ];
 
   var state = {
@@ -235,14 +281,29 @@ th { font-weight: 600; color: var(--muted); font-size: 12px; }
   }
 
   /* ---------- analysis ---------- */
+  function splitSegment(seg) {
+    if (!/\s/.test(seg) || findIngredient(seg)) return [seg];
+    var t = seg.split(/\s+/), out = [], i = 0;
+    while (i < t.length) {
+      var hit = 0;
+      for (var k = Math.min(4, t.length - i); k >= 2; k--) {
+        if (findIngredient(t.slice(i, i + k).join(' '))) { hit = k; break; }
+      }
+      if (!hit) hit = 1;
+      out.push(t.slice(i, i + hit).join(' ')); i += hit;
+    }
+    return out;
+  }
   function parseIngredients(text) {
     var seen = {}, out = [];
     text.split(/[,，;\n]+/).forEach(function (raw) {
       var s = raw.trim();
       if (!s) return;
-      var k = norm(s);
-      if (!k || seen[k]) return;
-      seen[k] = true; out.push(s);
+      splitSegment(s).forEach(function (piece) {
+        var k = norm(piece);
+        if (!k || seen[k]) return;
+        seen[k] = true; out.push(piece);
+      });
     });
     return out;
   }
@@ -265,7 +326,7 @@ th { font-weight: 600; color: var(--muted); font-size: 12px; }
       profile.sensitive.forEach(function (s) {
         var ns = norm(s);
         if (!ns || sensHit) return;
-        if (norm(name).indexOf(ns) !== -1 || labels.some(function (a) { return norm(a) === ns || norm(a).indexOf(ns) !== -1; })) sensHit = s;
+        if (norm(name) === ns || labels.some(function (a) { return norm(a) === ns; })) sensHit = s;
       });
       if (sensHit) { reasons.push('직접 입력하신 민감 성분 "' + sensHit + '"에 해당해요.'); level = 'high'; }
       if (!ing) {
@@ -331,7 +392,7 @@ th { font-weight: 600; color: var(--muted); font-size: 12px; }
         '<div class="row"><button class="btn btn-primary" type="button" data-act="goto-register">프로필 등록하기</button></div></section>';
     }
     var h = '<section class="card"><h2>분석할 화장품의 성분을 입력해 주세요</h2>' +
-      '<p class="muted">제품 뒷면의 전성분을 쉼표(,)나 줄바꿈으로 나눠 입력해요. 제품명 검색과 사진 인식은 아직 지원하지 않아요.</p>' +
+      '<p class="muted">제품 뒷면의 전성분을 쉼표(,)·줄바꿈·띄어쓰기로 나눠 입력해요. 제품명 검색과 사진 인식은 아직 지원하지 않아요.</p>' +
       '<div class="field"><label class="lbl" for="ing-text">전성분</label>' +
       '<textarea id="ing-text" placeholder="예: 정제수, 글리세린, 나이아신아마이드, 향료">' + esc(state.text) + '</textarea></div>' +
       '<div class="row"><span class="hint">예시 불러오기</span>' +
@@ -421,12 +482,12 @@ th { font-weight: 600; color: var(--muted); font-size: 12px; }
         '<fieldset class="field"><legend>피부 고민<span class="req">필수 · 1개 이상</span></legend>' + optsCheck('concern', CONCERNS, d.concerns) + '</fieldset>' +
         '<div class="field"><label class="lbl" for="f-sens">알고 있는 민감 성분<span class="opt-tag">선택</span></label>' +
         '<input type="text" id="f-sens" placeholder="예: 향료, 에탄올 (쉼표로 구분)" value="' + esc(d.sensitive.join(', ')) + '">' +
-        '<span class="hint">이미 알고 있는 성분만 적어 주세요. 이 서비스가 알레르기 여부를 확정하지는 않아요.</span></div>' +
+        '<span class="hint">이미 알고 있는 성분만 적어 주세요. 성분 이름이 정확히 같을 때만 찾아요. 이 서비스가 알레르기 여부를 확정하지는 않아요.</span></div>' +
         '<div class="field"><label class="lbl" for="f-preg">임신·수유 여부<span class="opt-tag">선택</span></label>' +
         '<select id="f-preg"><option value="none"' + (d.pregnancy === 'none' ? ' selected' : '') + '>해당 없음</option>' +
         '<option value="yes"' + (d.pregnancy === 'yes' ? ' selected' : '') + '>임신·수유 중</option>' +
         '<option value="skip"' + (d.pregnancy === 'skip' ? ' selected' : '') + '>답하지 않음</option></select></div>' +
-        '<fieldset class="field"><legend>피부염 이력<span class="opt-tag">선택</span></legend>' + optsCheck('cond', CONDS, d.conds) + '</fieldset>' +
+        '<fieldset class="field"><legend>피부 질환 이력<span class="opt-tag">선택</span></legend>' + optsCheck('cond', CONDS, d.conds) + '<span class="hint">진단받았거나 직접 겪은 것만 골라 주세요. 이 서비스가 질환을 판단하지는 않아요.</span></fieldset>' +
         '<label class="consent"><input type="checkbox" id="f-consent"' + (d.consent ? ' checked' : '') + '>' +
         '<span>입력한 피부·건강 정보를 개인 프로필로 저장하고, 내 분석에만 쓰는 데 동의합니다. 언제든 프로필 화면에서 동의를 철회하고 삭제할 수 있어요.</span></label>' +
         '<div class="row"><button class="btn btn-primary" type="button" data-act="save-profile">저장하기</button>' +
@@ -445,7 +506,7 @@ th { font-weight: 600; color: var(--muted); font-size: 12px; }
       '<dt>피부 고민</dt><dd>' + esc(p.concerns.join(', ')) + '</dd>' +
       '<dt>민감 성분</dt><dd>' + (p.sensitive.length ? esc(p.sensitive.join(', ')) : '입력 없음') + '</dd>' +
       '<dt>임신·수유</dt><dd>' + pregText + '</dd>' +
-      '<dt>피부염 이력</dt><dd>' + (p.conds.length ? esc(p.conds.join(', ')) : '입력 없음') + '</dd></dl>' +
+      '<dt>피부 질환 이력</dt><dd>' + (p.conds.length ? esc(p.conds.join(', ')) : '입력 없음') + '</dd></dl>' +
       '<div class="row"><button class="btn btn-primary" type="button" data-act="edit-profile">수정하기</button>' +
       '<button class="btn" type="button" data-act="nav" data-v="analyze">이 프로필로 분석하기</button>' +
       '<button class="btn btn-danger" type="button" data-act="ask-delete">동의 철회·삭제</button></div></section>';
